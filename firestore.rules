@@ -111,7 +111,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'uid', 'role', 'fullName', 'full_name', 'email', 'phone',
           'barangay', 'streetAddress', 'location', 'photoURL', 'photoPath',
-          'storeOpenTime', 'storeCloseTime', 'storeOpenDays', 'createdAt'
+          'storeOpenTime', 'storeCloseTime', 'storeOpenDays', 'createdAt',
+          'privacyConsent', 'privacyNoticeVersion', 'privacyConsentAt'
         ])
         && request.resource.data.uid == userId
         && request.resource.data.role in ['customer', 'provider']
@@ -121,6 +122,11 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.email.size() <= 254
         && request.resource.data.createdAt is timestamp
+        && (!('privacyConsent' in request.resource.data)
+          || request.resource.data.privacyConsent == true)
+        && optionalString(request.resource.data, 'privacyNoticeVersion', 40)
+        && (!('privacyConsentAt' in request.resource.data)
+          || request.resource.data.privacyConsentAt is timestamp)
         && optionalString(request.resource.data, 'full_name', 120)
         && optionalString(request.resource.data, 'phone', 30)
         && optionalString(request.resource.data, 'barangay', 100)
@@ -140,7 +146,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'fullName', 'phone', 'barangay', 'streetAddress', 'location',
           'photoURL', 'photoPath', 'storeOpenTime', 'storeCloseTime',
-          'storeOpenDays', 'updatedAt'
+          'storeOpenDays', 'updatedAt', 'privacyConsent', 'privacyNoticeVersion',
+          'privacyConsentAt'
         ])
         && optionalString(request.resource.data, 'fullName', 120)
         && optionalString(request.resource.data, 'phone', 30)
@@ -150,6 +157,11 @@ service cloud.firestore {
         && optionalString(request.resource.data, 'photoURL', 2048)
         && optionalString(request.resource.data, 'photoPath', 500)
         && validStoreHours(request.resource.data)
+        && (!('privacyConsent' in request.resource.data)
+          || request.resource.data.privacyConsent == true)
+        && optionalString(request.resource.data, 'privacyNoticeVersion', 40)
+        && (!('privacyConsentAt' in request.resource.data)
+          || request.resource.data.privacyConsentAt is timestamp)
         && (!('updatedAt' in request.resource.data)
           || request.resource.data.updatedAt is timestamp);
 
@@ -166,12 +178,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'name', 'category', 'description', 'price', 'status', 'providerId',
           'providerName', 'providerPhotoURL', 'createdAt', 'location', 'barangay',
-          'streetAddress', 'duration', 'lat', 'lng', 'imageUrl', 'imagePublicId'
+          'streetAddress', 'duration', 'lat', 'lng', 'imageUrl', 'imagePublicId',
+          'pricingUnit', 'homeServicePrice'
         ])
         && request.resource.data.keys().hasAll([
           'name', 'category', 'description', 'price', 'status', 'providerId',
           'providerName', 'createdAt', 'location', 'barangay', 'streetAddress',
-          'duration', 'imageUrl', 'imagePublicId'
+          'duration', 'imageUrl', 'imagePublicId', 'pricingUnit'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
@@ -185,6 +198,19 @@ service cloud.firestore {
         && request.resource.data.price is number
         && request.resource.data.price >= 0
         && request.resource.data.price <= 10000000
+        && request.resource.data.pricingUnit in ['fixed', 'per_head', 'per_kilo_or_hour']
+        && ((request.resource.data.category in ['laundry', 'Laundry']
+              && request.resource.data.pricingUnit == 'per_kilo_or_hour')
+          || (request.resource.data.category in ['barber', 'barbershop', 'Barber', 'Barbershop']
+              && request.resource.data.pricingUnit == 'per_head')
+          || (!(request.resource.data.category in ['laundry', 'Laundry'])
+              && !(request.resource.data.category in ['barber', 'barbershop', 'Barber', 'Barbershop'])
+              && request.resource.data.pricingUnit == 'fixed'))
+        && (!('homeServicePrice' in request.resource.data)
+          || request.resource.data.homeServicePrice == null
+          || (request.resource.data.homeServicePrice is number
+            && request.resource.data.homeServicePrice >= 0
+            && request.resource.data.homeServicePrice <= 10000000))
         && request.resource.data.status == 'active'
         && request.resource.data.providerId == request.auth.uid
         && request.resource.data.providerName is string
@@ -216,7 +242,8 @@ service cloud.firestore {
         && resource.data.providerId == request.auth.uid
         && request.resource.data.providerId == resource.data.providerId
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'category', 'description', 'price', 'duration', 'status', 'updatedAt'
+          'name', 'category', 'description', 'price', 'duration', 'status', 'updatedAt',
+          'pricingUnit', 'homeServicePrice'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 1
@@ -230,6 +257,13 @@ service cloud.firestore {
         && request.resource.data.price is number
         && request.resource.data.price >= 0
         && request.resource.data.price <= 10000000
+        && (!('pricingUnit' in request.resource.data)
+          || request.resource.data.pricingUnit in ['fixed', 'per_head', 'per_kilo_or_hour'])
+        && (!('homeServicePrice' in request.resource.data)
+          || request.resource.data.homeServicePrice == null
+          || (request.resource.data.homeServicePrice is number
+            && request.resource.data.homeServicePrice >= 0
+            && request.resource.data.homeServicePrice <= 10000000))
         && request.resource.data.duration is string
         && request.resource.data.duration.size() <= 80
         && request.resource.data.status in ['active', 'archived', 'inactive']
@@ -291,11 +325,13 @@ service cloud.firestore {
           'customerId', 'customerName', 'serviceId', 'serviceName', 'providerId',
           'providerName', 'category', 'imageUrl', 'price', 'date', 'time',
           'paymentMethod', 'status', 'notes', 'createdAt', 'bookingMode',
-          'serviceAddress', 'queueDate', 'queueNumber'
+          'serviceAddress', 'queueDate', 'queueNumber', 'pricingUnit',
+          'unitPrice', 'quantity', 'totalPrice'
         ])
         && request.resource.data.keys().hasAll([
           'customerId', 'customerName', 'serviceId', 'serviceName', 'providerId',
-          'price', 'date', 'time', 'paymentMethod', 'status', 'notes', 'createdAt', 'bookingMode'
+          'price', 'date', 'time', 'paymentMethod', 'status', 'notes', 'createdAt',
+          'bookingMode', 'pricingUnit', 'unitPrice', 'quantity', 'totalPrice'
         ])
         && request.resource.data.customerId == request.auth.uid
         && request.resource.data.customerName is string
@@ -311,7 +347,38 @@ service cloud.firestore {
         && request.resource.data.providerId is string
         && request.resource.data.price is number
         && request.resource.data.price >= 0
-        && request.resource.data.price == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price
+        && request.resource.data.price <= 500000000
+        && request.resource.data.totalPrice is number
+        && request.resource.data.totalPrice == request.resource.data.price
+        && request.resource.data.unitPrice is number
+        && request.resource.data.unitPrice >= 0
+        && request.resource.data.unitPrice <= 10000000
+        && request.resource.data.quantity is number
+        && request.resource.data.quantity >= 1
+        && request.resource.data.quantity <= 50
+        && request.resource.data.price == request.resource.data.unitPrice * request.resource.data.quantity
+        && (request.resource.data.pricingUnit == 'per_kilo'
+            && request.resource.data.bookingMode == 'in_store'
+            && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.category in ['laundry', 'Laundry']
+            && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price
+          || request.resource.data.pricingUnit == 'per_hour'
+            && request.resource.data.bookingMode == 'home_service'
+            && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.category in ['laundry', 'Laundry']
+            && ((('homeServicePrice' in get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data)
+                  && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.homeServicePrice is number
+                  && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.homeServicePrice)
+              || ((!('homeServicePrice' in get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data)
+                  || get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.homeServicePrice == null)
+                  && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price))
+          || request.resource.data.pricingUnit == 'per_head'
+            && get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.category in ['barber', 'barbershop', 'Barber', 'Barbershop']
+            && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price
+            && request.resource.data.quantity is int
+          || request.resource.data.pricingUnit == 'fixed'
+            && request.resource.data.quantity == 1
+            && !(get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.category in ['laundry', 'Laundry'])
+            && !(get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.category in ['barber', 'barbershop', 'Barber', 'Barbershop'])
+            && request.resource.data.unitPrice == get(/databases/$(database)/documents/services/$(request.resource.data.serviceId)).data.price)
         && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
         && request.resource.data.time.matches('^\\d{2}:\\d{2}$')
         && request.resource.data.paymentMethod in ['cash', 'gcash', 'maya', 'card']

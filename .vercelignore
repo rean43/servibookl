@@ -1,0 +1,19 @@
+# PHP/MySQL legacy backend is not used by the Firebase client app and must not
+# be deployed as public static files.
+api/
+database/
+scripts/
+*.php
+
+# Local tooling, deployment credentials, and project archives.
+.git/
+.vscode/
+.vercel/
+.env
+.env.*
+!.env.example
+*.rar
+
+# Firestore/Storage rules are deployed through Firebase, not served publicly.
+firestore.rules
+storage.rules

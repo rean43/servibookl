@@ -6,7 +6,7 @@
     <title>Servibook - Login</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=6">
+    <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
     <!-- Shared static navigation -->
@@ -54,7 +54,10 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="password">Password</label>
+                        <div class="password-label-row">
+                            <label for="password">Password</label>
+                            <button type="button" id="open-forgot-password-btn" class="text-link-btn">Forgot Password?</button>
+                        </div>
                         <div class="password-wrapper">
                             <input type="password" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
                             <button type="button" class="toggle-password" onclick="togglePassword('password', this)">
@@ -84,6 +87,25 @@
         </div>
     </div>
 
+    <div id="forgot-password-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forgot-password-title" aria-describedby="forgot-password-description" hidden>
+        <section class="modal-card modal-card-dark forgot-password-card">
+            <button type="button" id="close-forgot-password-btn" class="modal-close-x" aria-label="Close password reset dialog">&times;</button>
+            <h2 id="forgot-password-title" class="modal-title">Reset your password</h2>
+            <p id="forgot-password-description" class="modal-description">Enter the email address on your account and we’ll send you a link to choose a new password.</p>
+            <form id="password-reset-form" novalidate>
+                <div class="form-group">
+                    <label for="reset-email">Email address</label>
+                    <input type="email" id="reset-email" name="email" autocomplete="email" placeholder="you@example.com" required>
+                </div>
+                <p id="password-reset-status" class="password-reset-status" role="status" aria-live="polite" hidden></p>
+                <div class="modal-actions">
+                    <button type="button" id="cancel-forgot-password-btn" class="btn-modal-secondary">Back to Login</button>
+                    <button type="submit" id="send-password-reset-btn" class="btn-modal-primary">Send Reset Link</button>
+                </div>
+            </form>
+        </section>
+    </div>
+
     <script>
         function togglePassword(inputId, btn) {
             const input = document.getElementById(inputId);
@@ -95,7 +117,7 @@
         }
     </script>
     <script type="module" src="js/firebase-config.js"></script>
-    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/auth.js?v=2"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

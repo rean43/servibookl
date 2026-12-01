@@ -6,7 +6,7 @@
     <title>Servibook - </title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=11">
+    <link rel="stylesheet" href="css/style.css?v=13">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <style>
         .detail-section {
@@ -431,7 +431,7 @@
     <div class="detail-section">
         <div class="detail-grid">
             <!-- Left Column -->
-            <div>
+            <div class="detail-main-column">
                 <!-- Image -->
                 <div class="detail-image">
                     <img id="service-image" src="https://via.placeholder.com/600x400?text=No+Image+Available" alt="Service image">
@@ -620,6 +620,16 @@
                             <textarea id="home-service-address" name="service_address" placeholder="House number, street / purok, barangay, and nearby landmark" maxlength="500" autocomplete="street-address"></textarea>
                         </div>
 
+                        <div id="pricing-unit-controls" class="form-group hidden" hidden>
+                            <label id="pricing-unit-label" for="booking-quantity">Quantity</label>
+                            <input type="number" id="booking-quantity" class="form-control" min="1" max="50" step="1" value="1" inputmode="decimal" />
+                            <small id="pricing-unit-hint" class="text-muted"></small>
+                        </div>
+                        <div class="booking-price-breakdown" aria-live="polite">
+                            <span>Rate: <strong id="display-unit-rate">₱0.00</strong></span>
+                            <span>Total Estimate: <strong id="display-total-price">₱0.00</strong></span>
+                        </div>
+
                         <div class="form-group">
                             <label for="payment-method">Payment method</label>
                             <select id="payment-method" name="payment_method" required>
@@ -681,12 +691,12 @@
 
     <div id="servibookChatMount"></div>
     <script type="module" src="js/firebase-config.js"></script>
-    <script type="module" src="js/chat-widget.js?v=3"></script>
+    <script type="module" src="js/chat-widget.js?v=4"></script>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="js/main.js"></script>
     <script type="module" src="js/auth.js"></script>
-    <script type="module" src="js/service-details.js?v=6"></script>
+    <script type="module" src="js/service-details.js?v=8"></script>
 </body>
 </html>
 
