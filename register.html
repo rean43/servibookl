@@ -6,7 +6,7 @@
     <title>Servibook - Register</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=6">
+    <link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body>
     <!-- Navigation -->
@@ -172,6 +172,20 @@
         </div>
     </div>
 
+    <div id="verify-email-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="verify-email-title" aria-describedby="verify-email-description" aria-hidden="true" hidden>
+        <section class="modal-card verify-email-card">
+            <button type="button" id="close-verify-email-btn" class="modal-close-x" aria-label="Close email verification message">&times;</button>
+            <div class="modal-icon-wrapper verify-email-icon" aria-hidden="true">✉</div>
+            <h2 id="verify-email-title" class="modal-title">Check your email</h2>
+            <p id="verify-email-description" class="modal-description">We sent a verification link to <strong id="verify-email-address" class="text-highlight"></strong>. Open it to verify your address, and check your Inbox and Spam/Junk folders.</p>
+            <p id="verify-email-status" class="verification-status" role="status" aria-live="polite" hidden></p>
+            <div class="modal-actions verify-email-actions">
+                <button type="button" id="register-resend-verify-btn" class="btn-modal-secondary" data-default-text="Resend Verification Link">Resend Verification Link</button>
+                <button type="button" id="verify-email-go-login-btn" class="btn-modal-primary">Go to Login</button>
+            </div>
+        </section>
+    </div>
+
     <!-- Data Privacy & Terms Modal -->
     <div id="privacy-policy-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="privacy-modal-title" aria-hidden="true">
         <div class="modal-card modal-card-wide text-left privacy-modal-card" tabindex="-1">
@@ -227,7 +241,7 @@
         }
     </script>
     <script type="module" src="js/firebase-config.js"></script>
-    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/auth.js?v=3"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

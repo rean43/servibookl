@@ -6,7 +6,7 @@
     <title>Servibook - Login</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=7">
+    <link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
     <!-- Shared static navigation -->
@@ -66,6 +66,12 @@
                         </div>
                     </div>
 
+                    <div id="unverified-email-alert" class="unverified-email-alert" role="status" aria-live="polite" hidden>
+                        <strong>Verify your email before logging in.</strong>
+                        <p>Open the verification link we sent to your email. Check your Spam/Junk folder if you don’t see it. To resend, enter your email and password above, then choose the button below.</p>
+                        <p id="login-verification-status" class="verification-status" role="status" aria-live="polite" hidden></p>
+                        <button type="button" id="login-resend-verify-btn" class="btn-modal-primary">Resend Verification Email</button>
+                    </div>
                     <button type="submit" class="submit-btn">Login</button>
 
                     <div class="auth-divider" aria-hidden="true"><span>or</span></div>
@@ -117,7 +123,7 @@
         }
     </script>
     <script type="module" src="js/firebase-config.js"></script>
-    <script type="module" src="js/auth.js?v=2"></script>
+    <script type="module" src="js/auth.js?v=3"></script>
     <script src="js/main.js"></script>
 </body>
 </html>

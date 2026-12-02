@@ -3097,6 +3097,64 @@ button, .btn, .submit-btn, .booking-submit, .search-btn, .book-btn {
 .password-reset-status.success { color: #86efac; }
 .password-reset-status.error { color: #fca5a5; }
 
+.verify-email-card {
+    position: relative;
+    width: min(100%, 500px);
+    padding: clamp(1.4rem, 5vw, 2.25rem);
+    text-align: center;
+}
+.verify-email-card .modal-close-x { position: absolute; top: 12px; right: 12px; }
+.verify-email-card .modal-title { padding: 0 1.8rem; }
+.verify-email-icon {
+    color: #1d4ed8;
+    background: #dbeafe;
+    font-size: 1.8rem;
+}
+.verify-email-card .modal-description strong { overflow-wrap: anywhere; }
+.verify-email-actions { flex-wrap: wrap; justify-content: center; }
+.verify-email-actions button { min-width: min(100%, 190px); }
+.verification-status {
+    margin: .75rem 0 0;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+.verification-status.success { color: #15803d; }
+.verification-status.error { color: #b91c1c; }
+.unverified-email-alert {
+    margin: 0 0 1rem;
+    padding: 1rem;
+    border: 1px solid #f59e0b;
+    border-radius: 12px;
+    background: #fffbeb;
+    color: #78350f;
+    font-size: .92rem;
+    line-height: 1.5;
+}
+.unverified-email-alert p { margin: .35rem 0 .75rem; }
+.unverified-email-alert .btn-modal-primary {
+    min-height: 42px;
+    padding: .6rem .9rem;
+    border: 0;
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.unverified-email-alert .btn-modal-primary:disabled { opacity: .65; cursor: wait; }
+[data-theme="dark"] .verify-email-icon { color: #bfdbfe; background: #1e3a8a; }
+[data-theme="dark"] .verification-status.success { color: #86efac; }
+[data-theme="dark"] .verification-status.error { color: #fca5a5; }
+[data-theme="dark"] .unverified-email-alert {
+    border-color: #92400e;
+    background: #451a03;
+    color: #fef3c7;
+}
+
+@media (max-width: 480px) {
+    .verify-email-actions { flex-direction: column; }
+    .verify-email-actions button { width: 100%; }
+}
+
 @media (max-width: 480px) {
     .payment-success-card {
         padding: 1.25rem;

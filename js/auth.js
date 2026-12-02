@@ -1,11 +1,20 @@
 import { auth, db } from './firebase-config.js';
 import {
     createUserWithEmailAndPassword, GoogleAuthProvider, onAuthStateChanged,
-    sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, signOut, updateProfile,
+    sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
+    signInWithPopup, signOut, updateProfile,
 } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { doc, getDoc, serverTimestamp, setDoc } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js';
 
 const googleProvider = new GoogleAuthProvider();
+let isRegistering = false;
+let isSigningInWithPassword = false;
+let isResendingVerification = false;
+let pendingVerificationCredentials = null;
+
+function verificationActionSettings() {
+    return { url: `${window.location.origin}/login.html`, handleCodeInApp: false };
+}
 
 export async function signIn(email, password) {
     try { return await signInWithEmailAndPassword(auth, email.trim(), password); }
@@ -103,12 +112,15 @@ export async function signUp({ email, password, fullName, role = 'customer', pho
         ? [cleanStreetAddress, cleanBarangay, 'San Jose', 'Occidental Mindoro'].filter(Boolean).join(', ')
         : location.trim();
     let credential;
+    let profileSaved = false;
     try {
         credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(credential.user, { displayName: fullName.trim() });
+        const completeName = fullName.trim();
+        const normalizedEmail = credential.user.email;
         await setDoc(doc(db, 'users', credential.user.uid), {
             uid: credential.user.uid,
-            fullName: fullName.trim(), email: credential.user.email,
+            fullName: completeName, email: normalizedEmail,
             role, phone: phone.trim() || null,
             barangay: cleanBarangay || null,
             streetAddress: cleanStreetAddress || null,
@@ -118,10 +130,31 @@ export async function signUp({ email, password, fullName, role = 'customer', pho
             privacyConsentAt: serverTimestamp(),
             createdAt: serverTimestamp(),
         });
+        if (role === 'provider') {
+            await setDoc(doc(db, 'providers', credential.user.uid), {
+                userId: credential.user.uid,
+                providerId: credential.user.uid,
+                name: completeName,
+                fullName: completeName,
+                location: completeLocation || '',
+                barangay: cleanBarangay,
+                photoURL: credential.user.photoURL || '',
+                updatedAt: serverTimestamp(),
+            });
+        }
+        profileSaved = true;
+        await sendEmailVerification(credential.user, verificationActionSettings());
+        await signOut(auth);
         return credential.user;
     } catch (error) {
-        // Avoid leaving an Auth account that has no matching Firestore profile.
-        if (credential?.user) await deletePartialAccount(credential.user);
+        if (credential?.user) {
+            if (!profileSaved) {
+                await deletePartialAccount(credential.user);
+            }
+            if (auth.currentUser?.uid === credential.user.uid) {
+                try { await signOut(auth); } catch (signOutError) { console.error('Could not sign out after registration:', signOutError); }
+            }
+        }
         console.error('Firebase registration failed:', error);
         throw error;
     }
@@ -146,6 +179,8 @@ function friendlyError(error) {
         'auth/email-already-in-use': 'Email already registered.',
         'auth/weak-password': 'Password must be at least 6 characters.',
         'auth/invalid-email': 'Enter a valid email address.',
+        'auth/too-many-requests': 'Too many attempts. Wait a little while, then try again.',
+        'auth/network-request-failed': 'A network error interrupted the request. Check your connection and try again.',
         'auth/popup-closed-by-user': 'Google sign-in was canceled. Please try again.',
         'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups and try again.',
         'auth/account-exists-with-different-credential': 'An account already exists with this email. Sign in using your original method.',
@@ -167,15 +202,80 @@ function showFormError(form, message) {
     status.textContent = message;
 }
 
+function setVerificationStatus(element, message, state = 'success') {
+    if (!element) return;
+    element.textContent = message;
+    element.className = `verification-status ${state}`;
+    element.hidden = false;
+}
+
+async function resendVerificationLink(email, password, status, button) {
+    if (!email || !password) {
+        setVerificationStatus(status, 'Enter your email and password first, then try again.', 'error');
+        return;
+    }
+    isResendingVerification = true;
+    if (button) {
+        button.disabled = true;
+        button.textContent = 'Sending…';
+    }
+    if (status) status.hidden = true;
+    let message = '';
+    let state = 'success';
+    try {
+        const { user } = await signInWithEmailAndPassword(auth, email.trim(), password);
+        if (user.emailVerified) {
+            message = 'This email is already verified. You can log in now.';
+        } else {
+            await sendEmailVerification(user, verificationActionSettings());
+            message = 'Verification link sent. Check your inbox and Spam/Junk folder.';
+        }
+    } catch (error) {
+        console.error('Unable to resend verification email:', error);
+        message = friendlyError(error);
+        state = 'error';
+    } finally {
+        if (auth.currentUser) {
+            try { await signOut(auth); }
+            catch (error) { console.error('Unable to sign out after resending verification:', error); }
+        }
+        isResendingVerification = false;
+        if (button) {
+            button.disabled = false;
+            button.textContent = button.dataset.defaultText || 'Resend Verification Link';
+        }
+        setVerificationStatus(status, message, state);
+    }
+}
+
 const loginForm = document.getElementById('loginForm');
+const unverifiedEmailAlert = document.getElementById('unverified-email-alert');
+const loginVerificationStatus = document.getElementById('login-verification-status');
+const loginResendButton = document.getElementById('login-resend-verify-btn');
+if (new URLSearchParams(window.location.search).get('unverified') === '1' && unverifiedEmailAlert) {
+    unverifiedEmailAlert.hidden = false;
+}
+loginResendButton?.addEventListener('click', () => resendVerificationLink(
+    loginForm?.elements.email?.value.trim() || '',
+    loginForm?.elements.password?.value || '',
+    loginVerificationStatus,
+    loginResendButton,
+));
 if (loginForm) loginForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = loginForm.querySelector('[type="submit"]'); button.disabled = true;
+    isSigningInWithPassword = true;
     try {
-        await signIn(loginForm.elements.email.value, loginForm.elements.password.value);
+        const credential = await signIn(loginForm.elements.email.value, loginForm.elements.password.value);
+        if (!credential.user.emailVerified) {
+            await signOut(auth);
+            if (unverifiedEmailAlert) unverifiedEmailAlert.hidden = false;
+            if (loginVerificationStatus) loginVerificationStatus.hidden = true;
+            return;
+        }
         window.location.assign('index.html');
     } catch (error) { showFormError(loginForm, friendlyError(error)); }
-    finally { button.disabled = false; }
+    finally { isSigningInWithPassword = false; button.disabled = false; }
 });
 
 const forgotPasswordModal = document.getElementById('forgot-password-modal');
@@ -265,6 +365,50 @@ resetPasswordForm?.addEventListener('submit', async (event) => {
 });
 
 const registrationForm = document.getElementById('registerForm');
+const verifyEmailModal = document.getElementById('verify-email-modal');
+const verifyEmailAddress = document.getElementById('verify-email-address');
+const verifyEmailStatus = document.getElementById('verify-email-status');
+const registerResendButton = document.getElementById('register-resend-verify-btn');
+
+function openVerifyEmailModal(email, password) {
+    pendingVerificationCredentials = { email, password };
+    if (verifyEmailAddress) verifyEmailAddress.textContent = email;
+    if (verifyEmailStatus) verifyEmailStatus.hidden = true;
+    if (!verifyEmailModal) return;
+    verifyEmailModal.hidden = false;
+    verifyEmailModal.classList.remove('hidden');
+    verifyEmailModal.setAttribute('aria-hidden', 'false');
+    registerResendButton?.focus();
+}
+
+function closeVerifyEmailModal() {
+    if (!verifyEmailModal) return;
+    verifyEmailModal.hidden = true;
+    verifyEmailModal.classList.add('hidden');
+    verifyEmailModal.setAttribute('aria-hidden', 'true');
+    pendingVerificationCredentials = null;
+}
+
+registerResendButton?.addEventListener('click', () => {
+    if (!pendingVerificationCredentials) return;
+    resendVerificationLink(
+        pendingVerificationCredentials.email,
+        pendingVerificationCredentials.password,
+        verifyEmailStatus,
+        registerResendButton,
+    );
+});
+document.getElementById('close-verify-email-btn')?.addEventListener('click', closeVerifyEmailModal);
+verifyEmailModal?.addEventListener('click', (event) => {
+    if (event.target === verifyEmailModal) closeVerifyEmailModal();
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && verifyEmailModal && !verifyEmailModal.hidden) closeVerifyEmailModal();
+});
+document.getElementById('verify-email-go-login-btn')?.addEventListener('click', () => {
+    window.location.assign('login.html');
+});
+
 if (registrationForm) registrationForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const data = new FormData(registrationForm);
@@ -278,16 +422,19 @@ if (registrationForm) registrationForm.addEventListener('submit', async (event) 
     if (consentError) consentError.hidden = true;
     if (data.get('password') !== data.get('confirm_password')) { showFormError(registrationForm, 'Passwords do not match.'); return; }
     const button = registrationForm.querySelector('[type="submit"]'); button.disabled = true;
+    isRegistering = true;
     try {
+        const email = String(data.get('email') || '').trim();
+        const password = String(data.get('password') || '');
         await signUp({
-            email: data.get('email'), password: data.get('password'), fullName: data.get('full_name'),
+            email, password, fullName: data.get('full_name'),
             role: data.get('role'), phone: data.get('phone') || '',
             barangay: data.get('barangay') || '', streetAddress: data.get('street_address') || '',
             privacyConsent: true,
         });
-        window.location.assign('index.html');
+        openVerifyEmailModal(email, password);
     } catch (error) { showFormError(registrationForm, friendlyError(error)); }
-    finally { button.disabled = false; }
+    finally { isRegistering = false; button.disabled = false; }
 });
 
 const googleAuthButton = document.getElementById('google-auth-btn');
@@ -409,7 +556,20 @@ if (privacyModal) {
 }
 
 // Keep navigation and role-specific areas in sync with Firebase Auth state.
-observeAuth(async (user) => {
+function isProtectedAuthPage() {
+    const page = window.location.pathname.split('/').pop().toLowerCase();
+    return ['dashboard.html', 'provider-dashboard.html', 'bookings.html', 'profile.html', 'my-services.html'].includes(page);
+}
+
+onAuthStateChanged(auth, async (user) => {
+    if (isRegistering || isSigningInWithPassword || isResendingVerification) return;
+    if (user && !user.emailVerified && user.providerData.some((provider) => provider.providerId === 'password')) {
+        window.servibookUser = null;
+        try { await signOut(auth); }
+        catch (error) { console.error('Unable to sign out unverified account:', error); }
+        if (isProtectedAuthPage()) window.location.replace('login.html?unverified=1');
+        return;
+    }
     window.servibookUser = user || null;
     let profile = null;
     if (user) {
